@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>DAMS – Activity-Based Monitoring (Prototype)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root{
+  --bg:#020617;
+  --card:#0f172a;
+  --border:#1e293b;
+  --accent:#3b82f6;
+  --green:#22c55e;
+  --yellow:#eab308;
+  --red:#ef4444;
+  --text:#e5e7eb;
+  --muted:#94a3b8;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Inter,Segoe UI,sans-serif;
+  background:radial-gradient(circle at top,#0f172a,#020617);
+  color:var(--text);
+}
+.hidden{display:none}
+.container{max-width:1300px;margin:auto;padding:24px}
+.card{
+  background:linear-gradient(180deg,#0f172a,#020617);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:20px;
+  box-shadow:0 25px 50px rgba(0,0,0,.6);
+}
+h1,h2{margin:0 0 16px}
+input,select{
+  width:100%;
+  padding:10px;
+  border-radius:10px;
+  background:#020617;
+  border:1px solid var(--border);
+  color:var(--text);
+}
+button{
+  background:linear-gradient(135deg,var(--accent),#2563eb);
+  border:none;
+  color:#fff;
+  padding:12px;
+  border-radius:12px;
+  font-weight:600;
+  cursor:pointer;
+}
+.grid{display:grid;gap:16px}
+.grid-2{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.grid-3{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.kpi{font-size:32px;font-weight:700}
+.badge{
+  padding:4px 10px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:600;
+}
+.good{background:rgba(34,197,94,.15);color:var(--green)}
+.avg{background:rgba(234,179,8,.15);color:var(--yellow)}
+.bad{background:rgba(239,68,68,.15);color:var(--red)}
+table{
+  width:100%;
+  border-collapse:collapse;
+  margin-top:12px;
+}
+th,td{
+  padding:10px;
+  border-bottom:1px solid var(--border);
+  text-align:center;
+}
+th{color:var(--muted);font-size:13px}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="loginView" class="container">
+  <div class="card" style="max-width:420px;margin:auto;margin-top:20vh">
+    <h1>DAMS Login</h1>
+    <input placeholder="Username">
+    <input type="password" placeholder="Password" style="margin-top:10px">
+    <select id="role" style="margin-top:10px">
+      <option value="">Select Role</option>
+      <option value="CRC">CRC / Block Head</option>
+      <option value="DPO">DPO / Admin</option>
+    </select>
+    <button style="margin-top:16px;width:100%" onclick="login()">Login</button>
+  </div>
+</div>
+
+<!-- CRC VIEW -->
+<div id="crcView" class="hidden container">
+  <h1>CRC – School Visit Entry</h1>
+  <div class="card">
+
+    <div class="grid grid-2">
+      <input id="block" placeholder="Block">
+      <input id="school" placeholder="School Name">
+    </div>
+
+    <h2>Academic & School Activities (1–5)</h2>
+    <div class="grid grid-3">
+      <input id="lp" type="number" min="1" max="5" placeholder="Lesson Planning">
+      <input id="se" type="number" min="1" max="5" placeholder="Student Engagement">
+      <input id="ap" type="number" min="1" max="5" placeholder="Assessment Practices">
+      <input id="cm" type="number" min="1" max="5" placeholder="Classroom Management">
+      <input id="tlm" type="number" min="1" max="5" placeholder="Use of TLM">
+      <input id="cwsn" type="number" min="1" max="5" placeholder="Inclusive Practices">
+      <input id="tp" type="number" min="1" max="5" placeholder="Teacher Punctuality">
+      <input id="clean" type="number" min="1" max="5" placeholder="School Cleanliness">
+      <input id="infra" type="number" min="1" max="5" placeholder="Infrastructure">
+    </div>
+
+    <h2>Attendance</h2>
+    <input id="att" type="number" min="0" max="100" placeholder="Average Attendance %">
+
+    <button style="margin-top:24px;width:100%" onclick="submitVisit()">Submit Visit</button>
+  </div>
+</div>
+
+<!-- DPO DASHBOARD -->
+<div id="dpoView" class="hidden container">
+  <h1>DPO Dashboard</h1>
+
+  <div class="grid grid-3">
+    <div class="card"><div class="kpi" id="totalVisits">0</div>Total Visits</div>
+    <div class="card"><div class="kpi" id="schools">0</div>Schools Covered</div>
+    <div class="card"><div class="kpi" id="redCount">0</div>Red Flag Schools</div>
+  </div>
+
+  <div class="card" style="margin-top:24px">
+    <h2>Complete Visit Details</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Block</th>
+          <th>School</th>
+          <th>Avg Rating</th>
+          <th>Attendance</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="visitTable"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let visits = JSON.parse(localStorage.getItem("dams_visits") || "[]");
+
+function login(){
+  if(!role.value){alert("Select role");return;}
+  loginView.classList.add("hidden");
+  role.value==="CRC"?crcView.classList.remove("hidden"):(dpoView.classList.remove("hidden"),loadDashboard());
+}
+
+function submitVisit(){
+  const ratings=[lp,se,ap,cm,tlm,cwsn,tp,clean,infra].map(i=>+i.value);
+  const avg=ratings.reduce((a,b)=>a+b,0)/ratings.length;
+  const attv=+att.value;
+
+  let status="Bad";
+  if(avg>=3.5 && attv>=75) status="Good";
+  else if(avg>=2.5 && attv>=60) status="Average";
+
+  visits.push({block:block.value,school:school.value,avg:avg.toFixed(2),att:attv,status});
+  localStorage.setItem("dams_visits",JSON.stringify(visits));
+  alert("Visit submitted");
+}
+
+function loadDashboard(){
+  totalVisits.innerText=visits.length;
+  schools.innerText=new Set(visits.map(v=>v.school)).size;
+  redCount.innerText=visits.filter(v=>v.status==="Bad").length;
+  visitTable.innerHTML="";
+  visits.forEach(v=>{
+    visitTable.innerHTML+=`
+      <tr>
+        <td>${v.block}</td>
+        <td>${v.school}</td>
+        <td>${v.avg}</td>
+        <td>${v.att}%</td>
+        <td><span class="badge ${v.status==="Good"?"good":v.status==="Average"?"avg":"bad"}">${v.status}</span></td>
+      </tr>`;
+  });
+}
+</script>
+
+</body>
+</html>
